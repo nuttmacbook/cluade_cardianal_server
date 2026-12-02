@@ -155,3 +155,25 @@ test("ws: connections per IP over maxConnectionsPerIp → 429 · close an old on
     await node.close();
   }
 });
+
+test("server: client disconnecting mid-body (ECONNRESET 'aborted') does not crash the server · /evm and other POST routes", async () => {
+  const crashes = [];
+  const onRejection = (error) => crashes.push(error);
+  process.on("unhandledRejection", onRejection);
+  try {
+    for (const path of ["/evm", "/query", "/sendtx"]) {
+      await new Promise((resolve) => {
+        const request = http.request(`${url}${path}`, { method: "POST", headers: { "content-type": "application/json", "content-length": "1000" } });
+        request.on("error", () => resolve());
+        request.write('{"jsonrpc":"2.0","id":1,');   // part of the promised 1000 bytes, then hang up
+        setTimeout(() => { request.destroy(); setTimeout(resolve, 50); }, 50);
+      });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(crashes.map((error) => error.message), []);
+    const res = await fetch(`${url}/evm`);   // GET: no rate limit · server still answers
+    assert.equal(res.status, 200);
+  } finally {
+    process.off("unhandledRejection", onRejection);
+  }
+});

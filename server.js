@@ -444,15 +444,22 @@ const send = (response, status, data) => {
  * /evm/explorer/{tx,address,token,block}/:id — wallets' "view in explorer" links (EIP-3091) → the existing explorer pages
  * /evm/explorer — the explorer home page (the URL registered in chainlist · ethereum-lists CI really opens it and needs a 2xx after redirects)
  */
-/** read a POST body up to MAX_BODY_BYTES · exceeded → null (stops reading immediately, never buffers the whole thing) */
+/**
+ * read a POST body up to MAX_BODY_BYTES · exceeded → null (stops reading immediately, never buffers the whole thing)
+ * client hung up mid-body (ECONNRESET "aborted") → undefined: nobody is left to answer · must never throw (it would crash the server)
+ */
 async function readBody(request) {
   if (Number(request.headers["content-length"] ?? 0) > MAX_BODY_BYTES) return null;
   const chunks = [];
   let size = 0;
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > MAX_BODY_BYTES) return null;
-    chunks.push(chunk);
+  try {
+    for await (const chunk of request) {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) return null;
+      chunks.push(chunk);
+    }
+  } catch {
+    return undefined;
   }
   return Buffer.concat(chunks);
 }
@@ -484,6 +491,7 @@ async function handleEvm(request, response, url) {
   }
   if (request.method !== "POST") return send(response, 405, { error: "Use POST for JSON-RPC" });
   const raw = await readBody(request);
+  if (raw === undefined) return response.destroy();
   if (raw === null) return send(response, 413, { jsonrpc: "2.0", id: null, error: { code: -32600, message: TOO_LARGE.error } });
   const ip = clientIp(request);
   if (!evmLimiter.allow(ip)) {
@@ -527,7 +535,7 @@ function handleSnapshot(response, url) {
   const file = Number.isSafeInteger(number) ? snapshots.fileOf(number) : null;
   if (!file || !fs.existsSync(file)) return send(response, 404, { error: "no snapshot for this block" });
   response.writeHead(200, { "content-type": "application/gzip", "content-length": fs.statSync(file).size, "access-control-allow-origin": "*" });
-  return fs.createReadStream(file).pipe(response);
+  return fs.createReadStream(file).on("error", () => response.destroy()).pipe(response);   // read error must not crash the node
 }
 
 /**
@@ -551,7 +559,16 @@ function serveExplorer(response, file, base = false) {
   return response.end(body);
 }
 
-export const server = http.createServer(async (request, response) => {
+// safety net: an error escaping a request handler must never become an unhandled rejection (Node would stop the whole chain)
+export const server = http.createServer((request, response) => {
+  handleRequest(request, response).catch((error) => {
+    console.error(`${request.method} ${request.url}: ${error.message}`);
+    if (!response.headersSent) send(response, 500, { error: "Internal error" });
+    else response.destroy();
+  });
+});
+
+async function handleRequest(request, response) {
   const url = new URL(request.url, "http://localhost");
   if (url.pathname === "/evm" || url.pathname.startsWith("/evm/")) return handleEvm(request, response, url);
   if (request.method === "GET" && (url.pathname === "/snapshot" || url.pathname.startsWith("/snapshot/"))) return handleSnapshot(response, url);
@@ -569,6 +586,7 @@ export const server = http.createServer(async (request, response) => {
     let result;
     if (request.method === "POST") {
       const raw = await readBody(request);
+      if (raw === undefined) return response.destroy();
       if (raw === null) return send(response, 413, TOO_LARGE);
       const ip = clientIp(request);
       if (!postLimiter.allow(ip)) {
@@ -588,7 +606,7 @@ export const server = http.createServer(async (request, response) => {
     console.error(error);
     return send(response, 500, { error: error.message });
   }
-});
+}
 
 // ws://host/evm: eth_subscribe newHeads / logs (rate limit shared with POST /evm)
 export const evmWs = attachEvmWebSocket(server, { rpc: evmRpc, vm, allow: (ip) => evmLimiter.allow(ip), allowSend: (ip) => postLimiter.allow(ip),
