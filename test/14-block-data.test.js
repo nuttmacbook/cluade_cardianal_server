@@ -66,6 +66,8 @@ test("full summary: 2 successful txs + 1 failed tx", () => {
     delete result.producerFee;
     assert.deepEqual(result.events, []);
     delete result.events;
+    assert.deepEqual(result.transfers ?? [], []);   // token program only: no native coin moved
+    delete result.transfers;
     delete result.debug;
     for (const call of result.calls) {   // each call's input / value / result / gas is tested separately in 16-transfer-flow
       assert.equal(call.input.from ?? "alice", "alice");
