@@ -1291,6 +1291,7 @@ export class Transaction {
     this.writes = [];        // [{ type: "put", dbKey, value } | { type: "del", dbKey }]
     this.calls = [];         // program call log
     this.events = [];        // events emitted by programs (rolled back together with writes)
+    this.transfers = [];     // native coin moves in the order they happened (rolled back together with writes · not part of any hash)
     this.before = new Map(); // dbKey → value before running
     this.loaded = new Set(); // dbKeys the program read
     this.stateKeys = new Set(); // dbKeys already charged stateKey gas (not refunded on a branch rollback; gas already spent is not refunded)
@@ -1393,12 +1394,13 @@ export class Transaction {
   }
 
   savepoint() {
-    return { writes: this.writes.length, events: this.events.length };
+    return { writes: this.writes.length, events: this.events.length, transfers: this.transfers.length };
   }
 
   rollbackTo(savepoint) {
     this.writes.length = savepoint.writes;
     this.events.length = savepoint.events;   // events of a rolled-back branch disappear too
+    this.transfers.length = savepoint.transfers;
   }
 
   // ---------- time ----------
@@ -2238,6 +2240,7 @@ export class VirtualMachine {
       ...(request.evmRaw ? { evmHash: request.digest } : {}),   // came from eth_sendRawTransaction: Ethereum-style hash = keccak(raw)
       nonce: pick(KEY.NONCE)[0]?.value ?? null,
       events: (result.events ?? []).map((event) => ({ ...event })),
+      transfers: (result.transfers ?? []).map((move) => ({ ...move })),   // native coin moves in order (value attached to calls + transferNative)
       trace: (result.calls ?? []).map((call) => ({
         ...(call.type ? { type: call.type } : {}),   // "create" = the program was created with cloneProgram
         depth: call.depth,
@@ -2891,6 +2894,7 @@ export class VirtualMachine {
         fee: encodeNative(tx.feeCharged),
         result,
         events: tx.events,
+        transfers: tx.transfers,
         ...summary,
         writes: [...summary.writes, ...charge, ...record],
       };
@@ -2914,7 +2918,7 @@ export class VirtualMachine {
         error: { code, message },
         debug: err?.detail ?? null,   // debug info; not stored in the DB and not part of any hash
         calls: tx.calls,
-        events: [],   // a wholly failed tx = no events
+        events: [],   // a wholly failed tx = no events (and no native moves: receipt.transfers = [])
         writes,
       };
     }
@@ -3251,6 +3255,9 @@ export class VirtualMachine {
 
     this.addNative(tx, from, NATIVE_FIELD.SENDED, amount);
     this.addNative(tx, to, NATIVE_FIELD.RECEIVED, amount);
+    // ordered record for the explorer (token movements): afterEvents = events emitted before this move · call = the call running when it moved (-1 = the tx itself)
+    tx.transfers?.push({ index: tx.transfers.length, from, to, amount: encodeNative(amount), afterEvents: tx.events.length,
+      call: tx.calls?.findLastIndex((c) => c.status === STATUS.RUNNING) ?? -1 });
   }
 
   /** values leaving a program must not exceed the size limit (prevents dumping huge data into the DB) */

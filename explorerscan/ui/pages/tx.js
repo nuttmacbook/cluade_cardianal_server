@@ -1,5 +1,5 @@
 /* explorerscan/ui/pages/tx.js [editable · look]
-   tx page (#tx/<hash>): status, gas fee, return value, balance changes, program call diagram (trace), events */
+   tx page (#tx/<hash>): status, gas fee, return value, token movements, balance changes, program call diagram (trace), events */
 
 // ---------- transaction ----------
 //   Program calls = a small top-down tree: one numbered box per call (order only), arrows from caller to callee
@@ -130,12 +130,15 @@ async function tx(hash, draw = el) {
   }
   // namespace of every address in the diagram (box labels read better as names)
   const names = {};
-  const inTrace = [...new Set((r.trace ?? []).flatMap((c) => [c.program, c.from]).concat(r.from ?? []).map((a) => String(a).toLowerCase()))].slice(0, 30);
+  const moves = r.status === "success" ? tokenMoves(r) : [];
+  const inTrace = [...new Set((r.trace ?? []).flatMap((c) => [c.program, c.from]).concat(r.from ?? [], moves.flatMap((m) => [m.from, m.to, m.asset]))
+    .map((a) => String(a).toLowerCase()).filter((a) => isAddress(a) && a !== ZERO_ADDR))].slice(0, 40);
   const abis = {};   // metadata.abi of each program, to name the event fields
   await Promise.all(inTrace.map((a) => api(`/address/${a}?limit=1`).then((d) => {
     if (d.metadata?.namespace) names[a] = d.metadata.namespace;
     if (d.metadata?.abi) abis[a] = d.metadata.abi;
   }).catch(() => {})));
+  const assets = moves.length ? await moveAssets(moves) : {};
   const thisChain = r.signedOnChainId === undefined || r.signedOnChainId === null ? null : (await api("/genesis").catch(() => ({}))).chainId;
   draw(panel("Transaction", kv([
       ["Status", state(r.status) + (r.error ? ` <span class="bad">${esc(r.error.message ?? r.error)}</span>` : "")],
@@ -155,6 +158,7 @@ async function tx(hash, draw = el) {
       ["Time", when(r.timestamp)],
       ["Return value", r.status === "success" ? returnValue(r.result) : '<span class="dim">— (failed)</span>'],
     ]))
+    + (moves.length ? panel(`Token movements (${moves.length})`, movementsView(r, moves, assets, names)) : "")
     + (r.input && Object.keys(r.input).length ? panel("Input", json(r.input), true) : "")
     + (r.trace?.length ? panel(`Program calls (${r.trace.length})`, traceView(r.trace, r.from, names)) : "")
     + (r.events?.length ? panel(`Events (${r.events.length})`, table(["Name", "Program", "Data"], r.events.map((e) =>
@@ -202,4 +206,126 @@ function balanceLines(changes) {
       <span class="mono ${n.field === "received" ? "up" : "bad"}">${delta === null ? "" : `${sign}${coin(delta)}`}</span>
       <span class="dim mono" title="Running total of this counter">total ${coin(n.after)}</span></div>`;
   }).join("")}</div>`;
+}
+
+// ---------- token movements ----------
+//   every coin that changed hands in this tx: token / NFT / multi-token Transfer events + native coin moves (receipt.transfers)
+//   two views: net change per address (default) and the moves one by one in the order they happened
+const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
+
+/** ordered moves: events give token moves · receipt.transfers gives native moves (afterEvents = events emitted before it) */
+function tokenMoves(r) {
+  const out = [];
+  const lc = (a) => String(a ?? "").toLowerCase();
+  for (const e of r.events ?? []) {
+    const d = e.data ?? {}, at = [e.index ?? 0, 1];
+    if (!isAddress(d.from) || !isAddress(d.to)) continue;
+    if (e.name === "Transfer" && d.tokenId !== undefined) out.push({ at, kind: "nft", asset: lc(e.program), id: d.tokenId, amount: "1", from: lc(d.from), to: lc(d.to) });
+    else if (e.name === "Transfer" && d.amount !== undefined) out.push({ at, kind: "token", asset: lc(e.program), amount: d.amount, from: lc(d.from), to: lc(d.to) });
+    else if (e.name === "TransferSingle") out.push({ at, kind: "multi", asset: lc(e.program), id: d.id, amount: d.amount, from: lc(d.from), to: lc(d.to) });
+    else if (e.name === "TransferBatch") (d.ids ?? []).forEach((id, i) => out.push({ at: [...at, i], kind: "multi", asset: lc(e.program), id, amount: d.amounts?.[i] ?? "0", from: lc(d.from), to: lc(d.to) }));
+  }
+  if (r.transfers) {
+    for (const t of r.transfers) out.push({ at: [t.afterEvents ?? 0, 0, t.index ?? 0], kind: "native", asset: "native", amount: t.amount, from: lc(t.from), to: lc(t.to), call: t.call });
+  } else if (toBig(r.value) > 0n && r.status === "success") {
+    // older node without receipt.transfers: only the value attached to the tx itself is known
+    out.push({ at: [-1, 0], kind: "native", asset: "native", amount: r.value, from: lc(r.from), to: lc(r.to), call: -1 });
+  }
+  const cmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] ?? 0) - (b[i] ?? 0); if (d) return d; } return 0; };
+  return out.sort((a, b) => cmp(a.at, b.at));
+}
+
+/** symbol / decimals of every token in the list (GET /token/:a · NFTs and multi-tokens use the program's name) */
+async function moveAssets(moves) {
+  const info = { native: { symbol: await coinSymbol(), decimals: 18 } };
+  const tokens = [...new Set(moves.filter((m) => m.kind === "token").map((m) => m.asset))].slice(0, 20);
+  await Promise.all(tokens.map((a) => api(`/token/${a}`).then((t) => {
+    if (t && !t.error) info[a] = { symbol: t.ticker ?? t.name, decimals: t.decimals };
+  }).catch(() => {})));
+  return info;
+}
+
+function movementsView(r, moves, assets, names) {
+  const sender = String(r.from ?? "").toLowerCase();
+  const label = (a) => names[a] ?? null;
+  const who = (a) => (a === ZERO_ADDR ? '<span class="mono dim" title="Zero address: mint / burn">0x0000…0000</span>'
+    : `${addr(a, label(a) ?? cut(a))}${a === sender ? ' <span class="tag mv-you">sender</span>' : ""}`);
+  const sym = (m) => (m.kind === "native" ? assets.native.symbol : m.kind === "token" ? assets[m.asset]?.symbol ?? label(m.asset) ?? cut(m.asset) : label(m.asset) ?? cut(m.asset));
+  const amount = (m, raw = m.amount) => (m.kind === "nft" ? `#${esc(num(m.id))}` : m.kind === "multi" ? `${units(raw, 0)} <span class="dim">× #${esc(num(m.id))}</span>`
+    : shortUnits(raw, m.kind === "native" ? 18 : assets[m.asset]?.decimals ?? 0));
+  const asset = (m) => {
+    const s = String(sym(m));
+    const tag = m.kind === "native" ? "native" : m.kind === "nft" ? "NFT" : m.kind === "multi" ? "multi-token" : "";
+    const nameHtml = m.kind === "native" ? `<b>${esc(s)}</b>` : `<a onclick="go('#address/${m.asset}')" title="${attr(m.asset)}">${esc(s)}</a>`;
+    return `<span class="mv-tok"><span class="mv-dot" style="--c:${mvColor(m.asset)}">${esc(s.slice(0, 1).toUpperCase())}</span>${nameHtml}${tag ? ` <span class="tag mv-kind">${tag}</span>` : ""}</span>`;
+  };
+  const kindTag = (m) => (m.from === ZERO_ADDR ? ' <span class="tag mv-mint">mint</span>' : m.to === ZERO_ADDR ? ' <span class="tag mv-burn">burn</span>' : "");
+  const via = (m) => {
+    if (m.kind !== "native") return `<span class="dim">event ${m.kind === "multi" ? "TransferSingle / Batch" : "Transfer"} · ${esc(label(m.asset) ?? cut(m.asset))}</span>`;
+    const c = r.trace?.[m.call];
+    return c ? `<a class="mv-via" onclick="pickCall(${m.call});document.querySelector('.calls')?.scrollIntoView({behavior:'smooth'})">call #${m.call + 1} · ${esc(label(String(c.program).toLowerCase()) ?? cut(c.program))}.${esc(c.method)}()</a>`
+      : '<span class="dim">value attached to the transaction</span>';
+  };
+  const rows = moves.map((m, i) => `<div class="mv-row">
+      <span class="mv-n">${i + 1}</span>
+      <div class="mv-what">${asset(m)}${kindTag(m)}</div>
+      <div class="mv-from"><span class="mv-lbl">From</span>${who(m.from)}</div>
+      <span class="mv-arrow">→</span>
+      <div class="mv-to"><span class="mv-lbl">To</span>${who(m.to)}</div>
+      <div class="mv-amt"><span class="mono">${amount(m)}</span>${m.kind === "token" || m.kind === "native" ? ` <span class="dim">${esc(sym(m))}</span>` : ""}</div>
+      <div class="mv-sub">${via(m)}</div>
+    </div>`).join("");
+
+  // net change per address: + received − sent, per asset (NFT / multi-token per id) · the zero address is mint / burn, not an account
+  const net = new Map();
+  const add = (a, key, m, v) => {
+    if (a === ZERO_ADDR) return;
+    if (!net.has(a)) net.set(a, new Map());
+    const row = net.get(a), cur = row.get(key) ?? { m, v: 0n };
+    cur.v += v;
+    row.set(key, cur);
+  };
+  for (const m of moves) {
+    const key = `${m.asset}|${m.id ?? ""}`, v = toBig(m.amount);
+    add(m.from, key, m, -v);
+    add(m.to, key, m, v);
+  }
+  const netRows = [...net].map(([a, row]) => {
+    const chips = [...row.values()].filter(({ v }) => v !== 0n).map(({ m, v }) => {
+      const abs = v < 0n ? -v : v;
+      const text = m.kind === "nft" ? `${esc(sym(m))} #${esc(num(m.id))}` : m.kind === "multi" ? `${units(abs, 0)} ${esc(sym(m))} #${esc(num(m.id))}` : `${amount(m, abs)} ${esc(sym(m))}`;
+      const about = text.includes("≈");   // rounded: ≈ goes before the sign (≈+0.5, not +≈0.5)
+      return `<span class="mv-chg ${v > 0n ? "up" : "bad"}">${about ? "≈" : ""}${v > 0n ? "+" : "−"}${about ? text.replace("≈", "") : text}</span>`;
+    });
+    return `<div class="mv-net"><div class="mv-who">${who(a)}</div><div class="mv-chips">${chips.length ? chips.join("") : '<span class="dim">no change (passed through)</span>'}</div></div>`;
+  }).join("");
+
+  return `<div class="tabs" role="tablist">
+      <button class="tab on" data-mv="net" onclick="mvTab(this)">Net per address <b>${net.size}</b></button>
+      <button class="tab" data-mv="list" onclick="mvTab(this)">In order <b>${moves.length}</b></button></div>
+    <div class="mv-list" data-mv="net">${netRows || '<div class="empty">No data</div>'}</div>
+    <div class="mv-list" data-mv="list" hidden>${rows}
+      ${toBig(r.fee) > 0n ? `<div class="mv-foot dim">Gas fee <span class="mono">${coin(r.fee)} ${esc(assets.native.symbol)}</span> is in the Gas row above, not in this list</div>` : ""}</div>`;
+}
+
+function mvTab(button) {
+  const box = button.closest(".panel");
+  for (const b of box.querySelectorAll(".tab[data-mv]")) b.classList.toggle("on", b === button);
+  for (const l of box.querySelectorAll(".mv-list")) l.hidden = l.dataset.mv !== button.dataset.mv;
+}
+
+/** amount with at most 6 decimals (the exact value is in the tooltip) · "≈" marks a rounded one */
+function shortUnits(raw, decimals) {
+  const exact = units(raw, decimals), [whole, frac = ""] = exact.split(".");
+  if (frac.length <= 6) return exact;
+  const cut6 = frac.slice(0, 6).replace(/0+$/, "");
+  return `<span title="${attr(exact)}">≈${whole}${cut6 ? "." + cut6 : ""}</span>`;
+}
+
+/** a steady colour per asset (same token = same dot everywhere) */
+function mvColor(asset) {
+  if (asset === "native") return "#2563eb";
+  let h = 0;
+  for (const c of asset) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return EXPLORER.sideColors[h % EXPLORER.sideColors.length];
 }

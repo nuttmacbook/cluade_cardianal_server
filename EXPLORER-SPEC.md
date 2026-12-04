@@ -178,12 +178,15 @@ POST /query
   "maxFeePerGas": "2000000000n", "maxPriorityFeePerGas": "0n", "burnedFee": "813000000000n", "producerFee": "0n",
   "events": [{ "index": 0, "depth": 0, "program": "0x…", "name": "Transfer", "data": { "amount": "30n" } }],
   "trace": [{ "depth": 0, "program": "0x…", "method": "transfer", "from": "0x…", "origin": "0x…", "status": "success" }],
+  "transfers": [{ "index": 0, "from": "0x…", "to": "0x…", "amount": "500n", "afterEvents": 0, "call": -1 }],
   "stateChanges": [{ "program": "0x…", "key": ["balances", "0x…"], "after": "970n" }],
   "nativeChanges": [{ "address": "0x…", "field": "consumed", "after": 813 }]
 }
 ```
 
 `signedOnChainId` = the chain the wallet was on when signing (the page fills it from `eth_chainId` · omitted = this chain · part of the signature but not proof) · the tx page shows it as a "Signed on" row
+
+`transfers` = every native coin move in the order it happened (value attached to the tx or to a call + `transferNative`) · `afterEvents` = how many events were emitted before it (to merge with `events` in order) · `call` = index in `trace` of the call that was running (-1 = the tx itself) · a failed tx = `[]` · not part of any hash, so old blocks get it on replay · the tx page's **Token movements** panel merges it with the Transfer / TransferSingle / TransferBatch events (tabs: Net per address, In order)
 
 **`trace` is this chain's selling point** because it shows every level of nested program calls without enabling a debug mode
 `depth` 0 is the user's call, depth 1 is a program calling another program
