@@ -72,6 +72,7 @@ test("receipt: transfer between wallets", () => {
     nonce: 1,
     events: [],
     trace: [],
+    transfers: [{ index: 0, from: "alice", to: "0xbob", amount: "500n", afterEvents: 0, call: -1 }],   // native moves in order (-1 = the tx itself)
     nativeChanges: [
       { address: "alice", field: "sended", after: "500n" },
       { address: "0xbob", field: "received", after: "500n" },
