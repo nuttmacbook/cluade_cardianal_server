@@ -389,3 +389,48 @@ th select{background:var(--bg);color:var(--text);border:1px solid var(--line);bo
   .mv-lbl{display:inline-block;width:38px;color:var(--dim);font-size:11.5px}
   .mv-to .mv-lbl::before{content:"↳ "}
 }
+
+/* home · Live tag, Gas station (tiers + status + base fee chart), Chain details */
+.live{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font:600 10px var(--mono);letter-spacing:.08em;color:var(--ok);background:var(--ok-bg);padding:2px 8px;border-radius:999px;vertical-align:1px}
+.live i{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.gs-tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:rgba(110,165,255,.16)}
+.gs-tier{background:rgba(13,26,62,.92);padding:16px 18px;display:grid;gap:6px}
+.gs-tier.std{background:linear-gradient(180deg,rgba(37,99,235,.22),rgba(13,26,62,.92))}
+.gs-h{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);display:flex;gap:8px;align-items:center}
+.gs-tier.slow .gs-h{color:#5eead4}.gs-tier.std .gs-h{color:var(--accent)}.gs-tier.fast .gs-h{color:#fb923c}
+.gs-p{color:var(--dim)}.gs-p b{font-size:28px;font-weight:650;color:#fff;letter-spacing:-.02em;margin-right:4px}
+.gs-s{font:11.5px var(--mono);color:var(--dim)}
+.gs-c{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;border-top:1px solid var(--line);padding-top:6px}.gs-c span{color:var(--dim)}
+.gs-status{padding:14px 18px 12px;display:grid;gap:14px}
+.gs-state{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:13px}
+.gs-badge{display:inline-flex;align-items:center;gap:7px;font-weight:600;padding:4px 11px;border-radius:999px}
+.gs-badge i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+.gs-badge.low{color:var(--ok);background:var(--ok-bg)}
+.gs-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.gs-grid div{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:rgba(5,10,24,.35)}
+.gs-grid span{font:500 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.gs-grid b{font-size:18px;color:#fff}.gs-grid em{font-style:normal;font-size:11.5px;color:var(--dim)}
+.gs-chart{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:rgba(5,10,24,.35)}
+.gs-ct{display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;gap:8px;flex-wrap:wrap}
+.gs-chart svg{width:100%;height:70px;display:block}
+.gs-chart polyline{fill:none;stroke:var(--accent);stroke-width:1.6;vector-effect:non-scaling-stroke}
+.gs-chart rect{fill:rgba(96,150,250,.22)}.gs-chart rect.mid{fill:rgba(251,146,60,.35)}.gs-chart rect.hi{fill:rgba(251,113,133,.5)}
+.gs-ax{display:flex;justify-content:space-between;font:10.5px var(--mono);color:var(--dim);margin-top:4px}
+.gs-foot{font-size:12.5px}.gs-foot a{color:var(--accent);cursor:pointer}
+.cd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;padding:6px 18px}
+.cd-row{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;align-items:center}
+.cd-row>span{font:500 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.cd-row>div{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cd-act{display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px 16px}
+@media(max-width:720px){
+  .gs-tiers{grid-template-columns:minmax(0,1fr)}
+  .gs-tier{grid-template-columns:1fr auto;align-items:center}
+  .gs-h{grid-column:1/-1}.gs-p b{font-size:22px}.gs-s{text-align:right}
+  .gs-c{grid-column:1/-1}
+  .gs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gs-status{padding:12px}
+  .cd-grid{grid-template-columns:minmax(0,1fr);padding:4px 12px}
+  .cd-row{grid-template-columns:110px minmax(0,1fr)}
+  .cd-act{padding:10px 12px 14px}
+}
+.gs-badge.mid{color:var(--warn);background:rgba(251,146,60,.12)}.gs-badge.high{color:var(--bad);background:var(--bad-bg)}

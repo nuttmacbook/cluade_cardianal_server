@@ -83,21 +83,68 @@ function labelCells(root) {
   }
 }
 
-/** icon for every address on the page: has code = program (computer) · otherwise user wallet (person) */
-const kinds = new Map();   // address → true (program) · only programs are cached, an empty wallet may be deployed to later
-async function decorate(root = document) {
-  const marks = [...root.querySelectorAll("[data-ico]")];
-  const unknown = [...new Set(marks.map((m) => m.dataset.ico).filter((a) => !kinds.has(a)))];
-  for (let i = 0; i < unknown.length; i += 200) {
-    const flags = await api(`/is-program?addresses=${unknown.slice(i, i + 200).join(",")}`).catch(() => ({}));
-    for (const [address, program] of Object.entries(flags)) if (program) kinds.set(address, true);
-  }
+/** icon for every address on the page: has code = program (computer) · otherwise user wallet (person)
+ *  known answers are painted at once (no blank icon while asking again) · a wallet is re-checked after a minute (it may be deployed to later) */
+const kinds = new Map();   // address → true (program, kept) | time it was seen as a wallet
+const WALLET_RECHECK_MS = 60_000;
+function paintIcons(marks) {
   for (const mark of marks) {
-    const program = kinds.get(mark.dataset.ico) === true;
+    const kind = kinds.get(mark.dataset.ico);
+    if (kind === undefined) continue;
+    const program = kind === true;
     mark.classList.toggle("program", program);
     mark.classList.toggle("person", !program);
     mark.title = program ? "Program (has code)" : "User wallet";
   }
+}
+async function decorate(root = document) {
+  const marks = [...root.querySelectorAll("[data-ico]")];
+  paintIcons(marks);
+  const now = Date.now();
+  const unknown = [...new Set(marks.map((m) => m.dataset.ico).filter((a) => { const k = kinds.get(a); return k !== true && (k === undefined || now - k > WALLET_RECHECK_MS); }))];
+  for (let i = 0; i < unknown.length; i += 200) {
+    const batch = unknown.slice(i, i + 200);
+    const flags = await api(`/is-program?addresses=${batch.join(",")}`).catch(() => null);
+    if (!flags) continue;
+    for (const address of batch) kinds.set(address, flags[address] ? true : Date.now());
+  }
+  if (unknown.length) paintIcons(marks);
+}
+
+// ---------- live refresh: update the open page in place ----------
+//   only nodes that changed are touched (no blink, hover / scroll / open rows stay) · see core/start.js for when it runs
+function patchView(html) {
+  const view = document.getElementById("view");
+  const next = document.createElement("div");
+  next.innerHTML = html;
+  labelCells(next);
+  paintIcons(next.querySelectorAll("[data-ico]"));   // same icons as now, before they reach the page
+  morph(view, next);
+  decorate(view);
+}
+function morph(from, to) {
+  const a = [...from.childNodes], b = [...to.childNodes];
+  for (let i = 0; i < b.length; i++) {
+    const old = a[i], neu = b[i];
+    if (!old) { from.appendChild(neu); continue; }
+    if (old.nodeType !== neu.nodeType || old.nodeName !== neu.nodeName) { from.replaceChild(neu, old); continue; }
+    if (old.nodeType !== 1) { if (old.nodeValue !== neu.nodeValue) old.nodeValue = neu.nodeValue; continue; }
+    for (const { name } of [...old.attributes]) if (!neu.hasAttribute(name)) old.removeAttribute(name);
+    for (const { name, value } of [...neu.attributes]) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+    morph(old, neu);
+  }
+  for (let i = a.length - 1; i >= b.length; i--) a[i].remove();
+}
+
+/** the person isn't using the page: nothing typed / picked / opened / sent, no text selected → safe to refresh it */
+function pageIsQuiet() {
+  const view = document.getElementById("view");
+  const active = document.activeElement;
+  if (active && view.contains(active) && active.matches("input,textarea,select,[contenteditable]")) return false;
+  if ([...view.querySelectorAll("input,textarea")].some((i) => (i.type === "checkbox" || i.type === "radio" ? i.checked !== i.defaultChecked : i.value !== i.defaultValue))) return false;
+  if ([...view.querySelectorAll("select")].some((s) => [...s.options].some((o) => o.selected !== o.defaultSelected))) return false;
+  if (view.querySelector(".code-row, details[open], [data-touched]")) return false;
+  return !String(getSelection?.() ?? "");
 }
 
 const txRow = (t, columns) => `<tr>${columns.map((c) => `<td>${c}</td>`).join("")}</tr>`;

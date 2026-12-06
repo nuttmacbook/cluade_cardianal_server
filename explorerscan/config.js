@@ -12,6 +12,8 @@ const EXPLORER = {
    * "" = don't use Reown (connect to the browser wallet directly, as before)
    */
   reownProjectId: "",
+  /** Label beside the network name in Overview → Chain details, e.g. "Mainnet" / "Testnet" · "" = no label */
+  networkLabel: "",
   /** Chain status poll interval in ms (block number in the header · home page auto-refresh) */
   pollMs: 2000,
   /**
