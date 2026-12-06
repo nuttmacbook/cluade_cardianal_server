@@ -3,7 +3,7 @@
 
 // ---------- signed actions with a status box: send, wait for the block, report ----------
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const writeOut = (id, v) => { const box = document.getElementById(id); if (box) box.innerHTML = typeof v === "string" ? v : jsonHtml(v); };
+const writeOut = (id, v) => { const box = document.getElementById(id); if (box) { box.innerHTML = typeof v === "string" ? v : jsonHtml(v); box.dataset.touched = "1"; } };   // touched = live refresh leaves the page alone
 
 /** wait until the tx is in a block (→ receipt) or recorded as rejected (→ { status: "rejected" }) · null = still waiting */
 async function waitForTx(hash, tries = 90) {
