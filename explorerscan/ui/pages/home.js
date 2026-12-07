@@ -28,8 +28,8 @@ async function home(draw = el) {
           || '<span class="dim">Empty</span>',
         gas(b.gasUsed), addr(b.feeRecipient),
       ]))) + pager(blocks, "setPage('blocks',$)"))
-    + (pending.size ? panel("Pending", table(["Hash", "Sender", "Type", "Nonce"], pending.transactions.slice(0, 50).map((t) =>
-        txRow(t, [plain(t.hash), addr(t.sender), actionTag(t.action), t.nonce])))) : ""));
+    + (pending.size ? panel("Pending", table(["Hash", "Sender", "Type / Method", "Nonce"], pending.transactions.slice(0, 50).map((t) =>
+        txRow(t, [plain(t.hash), addr(t.sender), typeMethod(t.action, t.method), t.nonce])))) : ""));
 }
 
 /** eth_feeHistory over /evm: base fee per block (+ the next one), block fullness, tips at the 10th / 50th / 90th percentile */

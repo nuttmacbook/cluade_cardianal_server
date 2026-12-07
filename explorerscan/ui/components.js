@@ -151,6 +151,9 @@ const txRow = (t, columns) => `<tr>${columns.map((c) => `<td>${c}</td>`).join(""
 // readable labels for program upgrade / clone actions (other actions show their raw name)
 const ACTION_LABELS = { upgrade: "Upgrade", setUpgrader: "Set upgrader", initUpgrade: "Approve upgrade", rejectUpgrade: "Reject upgrade", setGasConfig: "Set gas", create: "Create" };
 const actionTag = (a) => `<span class="tag">${esc(ACTION_LABELS[a] ?? a)}</span>`;
+/** Type / Method in one cell: top/left box = tx type · bottom/right box = method called ("-" when none) · same size · inline=true lays them side by side (tx detail page) */
+const typeMethod = (action, method, inline = false) => { const m = method && method !== action ? method : "";
+  return `<span class="tm${inline ? " row" : ""}"><span class="tm-t">${esc(ACTION_LABELS[action] ?? action ?? "—")}</span><span class="tm-m ${m ? "" : "none"}" title="${attr(m)}">${m ? esc(m) : "-"}</span></span>`; };
 
 /** pager below a list · handler is a call with $ for the page number, e.g. "setPage('in',$)" */
 function pager(res, handler) {
