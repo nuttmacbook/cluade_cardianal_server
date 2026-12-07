@@ -119,6 +119,7 @@ test("replace: must raise both maxFee and priority by ≥ 10% · legacy → 1559
   // /pending shows 1559 gas fees
   const listed = pool.list().find((item) => item.hash === upgraded.hash);
   assert.deepEqual([listed.maxFeePerGas, listed.maxPriorityFeePerGas], ["1100", "1100"]);
+  assert.equal(listed.method, null);   // a transfer calls no method (calls show functionName)
 });
 
 test("legacy replace (gasPrice on both txs): same message as before · the included tx pays the new price", () => {

@@ -220,7 +220,19 @@ export function pageBlocks(vm, { page = 1, limit = 20 } = {}) {
 /** txs this address sent · the nonce in the key isn't zero-padded, so sort by nonce numerically (descending) */
 export function pageTransactionsOf(vm, address, paging) {
   const nonceOf = (dbKey) => Number(dbKey.split(SEP)[2]);
-  return pageEntries(vm, `${lower(address)}${SEP}txn${SEP}`, paging, { sort: (a, b) => nonceOf(b) - nonceOf(a), read: (dbKey) => vm.readTransactionRecord(dbKey) });
+  const bodies = new Map();   // block bodies reused within the page
+  // method = the function a call ran, read from the block body (txn records do not store it · read only, nothing is written)
+  const methodOf = (hash) => {
+    const entry = vm.getTransaction(hash);
+    if (!entry || entry.blockNumber == null) return null;
+    if (!bodies.has(entry.blockNumber)) bodies.set(entry.blockNumber, vm.getBlockBody(entry.blockNumber) ?? []);
+    return bodies.get(entry.blockNumber)[entry.index]?.request?.functionName ?? null;
+  };
+  const read = (dbKey) => {
+    const record = vm.readTransactionRecord(dbKey);
+    return record && record.action === "call" && record.method === undefined ? { ...record, method: methodOf(record.hash) } : record;
+  };
+  return pageEntries(vm, `${lower(address)}${SEP}txn${SEP}`, paging, { sort: (a, b) => nonceOf(b) - nonceOf(a), read });
 }
 
 /** txs coming into this address (received funds / program was called) */

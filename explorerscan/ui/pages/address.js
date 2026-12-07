@@ -34,11 +34,10 @@ async function address(value, draw = el) {
     return state(tx) + call;
   };
   const inRows = incoming.items.map((t) => `<tr><td>${txLink(t.hash)}</td><td>${addr(t.from)}${
-      t.depth ? ` <span class="tag" title="Called through another program">Nested · depth ${t.depth}</span>` : ""}</td><td>${actionTag(t.action)}</td>
-    <td class="mono">${t.method ? esc(t.method) : "—"}</td><td>${callState(t)}</td>
+      t.depth ? ` <span class="tag" title="Called through another program">Nested · depth ${t.depth}</span>` : ""}</td><td>${typeMethod(t.action, t.method)}</td><td>${callState(t)}</td>
     <td>${blockNo(t.blockNumber)}</td>
     <td class="dim" title="${when(t.timestamp)}">${age(t.timestamp)}</td></tr>`);
-  const outRows = outgoing.items.map((t) => `<tr><td>${txLink(t.hash)}</td><td>${actionTag(t.action)}</td>
+  const outRows = outgoing.items.map((t) => `<tr><td>${txLink(t.hash)}</td><td>${typeMethod(t.action, t.method)}</td>
     <td>${t.nonce}</td><td>${state(t.status)}</td><td>${gas(t.gasUsed)}</td>
     <td class="dim" title="${when(t.timestamp)}">${age(t.timestamp)}</td></tr>`);
 
@@ -70,9 +69,9 @@ async function address(value, draw = el) {
   }
   groups.push(
     { id: "in", label: program ? "Calls" : "Incoming", count: program ? countOf(callCount) : incoming.total,
-      body: table(["Hash", "From", "Type", "Method", "Status", "Block", "Age"], inRows) + (program ? cursorPager(incoming, "in") : pager(incoming, "setPage('in',$)")) },
+      body: table(["Hash", "From", "Type / Method", "Status", "Block", "Age"], inRows) + (program ? cursorPager(incoming, "in") : pager(incoming, "setPage('in',$)")) },
     { id: "out", label: "Outgoing", count: outgoing.total,
-      body: table(["Hash", "Type", "Nonce", "Status", "Gas", "Age"], outRows) + pager(outgoing, "setPage('out',$)") },
+      body: table(["Hash", "Type / Method", "Nonce", "Status", "Gas", "Age"], outRows) + pager(outgoing, "setPage('out',$)") },
   );
   // txs this address sent that were turned away (recorded in blocks, never ran)
   if (rejected.items.length || rejected.pageNo > 1) {

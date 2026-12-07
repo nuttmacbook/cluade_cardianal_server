@@ -66,8 +66,8 @@ export class Mempool {
 
   /** pending txs (summary for /pending) */
   list() {
-    return [...this.#items.values()].map(({ hash, sender, tx, receivedAt }) =>
-      ({ hash, sender, action: tx.action, to: typeof tx.to === "string" && tx.to ? tx.to.toLowerCase() : null, nonce: tx.nonce, gasPrice: tx.gasPrice ?? null,
+    return [...this.#items.values()].map(({ hash, sender, tx, request, receivedAt }) =>
+      ({ hash, sender, action: tx.action, method: tx.action === "call" ? request?.functionName ?? null : null, to: typeof tx.to === "string" && tx.to ? tx.to.toLowerCase() : null, nonce: tx.nonce, gasPrice: tx.gasPrice ?? null,
         ...(isFeeMarket(tx) ? { maxFeePerGas: String(tx.maxFeePerGas ?? 0), maxPriorityFeePerGas: String(tx.maxPriorityFeePerGas ?? 0) } : {}), receivedAt }));
   }
 

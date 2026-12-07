@@ -1,14 +1,14 @@
 /* explorerscan/theme/colors.css [editable · colors] — every theme color · to change the theme, edit this one file first */
 
 :root{
-  /* Bluewolfchain night theme: near-black navy chrome · deep blue canvas fading to violet with a faint grid · translucent blue cards
+  /* Bluewolfchain charcoal theme: near-black chrome · neutral charcoal canvas with a faint grid · solid dark-grey cards
      blue leads (buttons, links, active tabs) · violet only in gradients and program names (one dark theme for light and dark OS mode) */
   color-scheme:dark;
-  --bg:#050a18;--chrome:#040811;--panel:#0b1634;--card:rgba(14,30,70,.72);--line:#1c2d5c;--line-2:rgba(96,150,250,.17);
-  --text:#e5ecfd;--dim:#94a5cc;--soft:rgba(59,130,246,.12);--head:rgba(40,86,200,.34);
+  --bg:#07080b;--chrome:#07080a;--panel:#111318;--card:rgba(17,19,24,.94);--tile:#121419;--line:#1f232d;--line-2:rgba(160,175,205,.10);
+  --text:#e5ecfd;--dim:#94a5cc;--soft:rgba(120,150,210,.08);--head:rgba(52,60,78,.55);
   --ok:#4ade80;--ok-bg:#0c2420;--bad:#fb7185;--bad-bg:#2a1124;--warn:#fb923c;--accent:#8cbcff;--accent-2:#4f8dff;--prog:#b3a4f7;
   --violet:#2563eb;--grad:linear-gradient(135deg,#1e6ef5 0%,#3657e0 55%,#6a4fd9 100%);--radius:10px;
-  --glow:0 0 0 1px rgba(96,150,250,.06),0 12px 32px rgba(2,5,16,.55),0 0 24px rgba(37,99,235,.12);
+  --glow:0 0 0 1px rgba(160,175,205,.04),0 12px 32px rgba(0,0,0,.55);
   --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
   --top:58px;
 }

@@ -116,6 +116,11 @@ test("txn does not duplicate signature / digest but everything is still readable
   // wallet list: digest filled in from the tx index
   assert.equal(vm.listTransactionsOf(alice).find((r) => r.hash === hash).digest, digest);
   assert.equal(pageTransactionsOf(vm, alice, { page: 1, limit: 20 }).items.find((r) => r.hash === hash).digest, digest);
+  // wallet list: method of a call filled in from blockbody (txn does not store it) · deploy has none
+  const page = pageTransactionsOf(vm, alice, { page: 1, limit: 20 }).items;
+  assert.equal(page.find((r) => r.hash === hash).method, "transfer");
+  assert.ok(page.filter((r) => r.action !== "call").every((r) => r.method === undefined));
+  assert.ok(raw.every((record) => !("method" in record)));
 
   // /evm: v r s come from the signature in blockbody
   const rpc = createEvmRpc({ vm });

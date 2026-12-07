@@ -21,9 +21,8 @@ async function block(number, draw = el) {
       header.burnedFee !== undefined && ["Fee split", feeSplit(header.burnedFee, header.producerFee)],
       (header.rejectedCount ?? data.rejected?.length) && ["Rejected", `${num(header.rejectedCount ?? data.rejected.length)} <span class="dim">(recorded only: never ran, no state change, no fee)</span>`],
     ]))
-    + panel(`Transactions (${num(txs.total)})`, table(["#", "Hash", "Type", "From", "To", "Method", "Status", "Gas"], txs.items.map((t) =>
-        txRow(t, [t.index, txLink(t.hash), actionTag(t.action), addr(t.from), addr(t.to),
-          t.method ? `<span class="mono">${esc(t.method)}</span>` : '<span class="dim">—</span>',
+    + panel(`Transactions (${num(txs.total)})`, table(["#", "Hash", "Type / Method", "From", "To", "Status", "Gas"], txs.items.map((t) =>
+        txRow(t, [t.index, txLink(t.hash), typeMethod(t.action, t.method), addr(t.from), addr(t.to),
           state(t.status), gas(t.gasUsed)]))) + pager(txs, "setPage('txs',$)"))
     + (data.rejected?.length ? rejectedPanel(data.rejected, pageOf("rej")) : "")
     + `<div class="nav"><a onclick="go('#block/${header.number - 1}')">← Previous block</a>
