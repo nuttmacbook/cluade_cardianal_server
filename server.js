@@ -61,6 +61,7 @@ import { storageLayout, storageMap, storageGet, programFlags, tokenInfo, tokenHo
   pageOf, pageBlocks, pageTransactionsOf, pageTransactionsTo, pageEvents, pageStorageMap, pageHolders,
   programCounts, pagePendingPrograms, pendingProgram, pageApprovedPrograms, cursorOf, cursorTransactionsTo, cursorEvents,
   storageGroups, pageRejected, indexedFilterOf, cursorIndexedEvents, programAbi } from "./src/node/explorer-api.js";
+import { createNativeHolders } from "./src/node/native-holders.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST || undefined;   // undefined = all interfaces
@@ -127,6 +128,7 @@ export const replacedLog = new TxLog({
 });
 // rejected txs (signature passed) are recorded in the next block (block.recordRejected) — see src/node/mempool.js
 export const mempool = new Mempool(vm, { replacedLog, maxRejectedPerBlock: Number(process.env.REJECTED_PER_BLOCK ?? 1000) });
+const nativeHolders = createNativeHolders(vm);   // GET /native/holders (in memory · read only · follows new blocks)
 // every POST may run a program → limited per IP (/sendtx also has a per-address rate limit in the mempool)
 export const postLimiter = new RateLimiter({ limit: RATE_LIMIT, windowMs: 60_000 });
 // adapter for EVM wallets / tools (read-only, changes nothing on the chain) — see src/node/evm-rpc.js
@@ -263,6 +265,7 @@ const ROUTES = {
     const body = health();
     return body.ok ? body : { status: 503, body };
   },
+  "/native/holders": (query) => nativeHolders.page(pageOf(query)),
   "/genesis": () => ({ hash: vm.genesisHash(), chainId: vm.chainId, latest: vm.latestBlockNumber(), pending: mempool.size,
     gasPrice: vm.minBaseFeeNow(), decimals: 18,   // current minimum base fee (wei · from genesis or set by an admin via setGasConfig) · native has 18 decimals
     minBaseFee: vm.minBaseFeeNow(), genesisMinBaseFee: vm.minBaseFee,
