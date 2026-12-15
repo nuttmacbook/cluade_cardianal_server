@@ -31,6 +31,7 @@ async function render(soft) {
   else if (kind === "deploy") deployPage(draw);
   else if (kind === "system") await systemPage(draw);
   else if (kind === "gas") await gasPage(draw);
+  else if (kind === "holders") await holdersPage(draw);
   else await home(draw);
   if (soft && seq === renderSeq) scrollTo(0, y);
 }

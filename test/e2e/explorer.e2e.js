@@ -103,6 +103,20 @@ test("home page: overview + block list", async () => {
   assert.deepEqual(pageErrors, []);
 });
 
+test("Native holders (#holders): same list as GET /native/holders · overview card and sidebar show the count", async () => {
+  const api = await get("/native/holders?limit=25");
+  assert.ok(api.total >= 2);
+  await open("#holders");
+  assert.match(await view(), /Native holders/);
+  assert.equal(await page.locator("#view table tbody tr").count(), api.items.length);
+  assert.match(await page.locator("#view table tbody tr").first().innerText(), new RegExp(api.items[0].address.slice(2, 6)));
+  assert.equal((await page.locator("#side-holders").innerText()).trim(), String(api.total));
+  await open("");
+  await page.click("#view a.stat:has-text('Native holders')");
+  await page.waitForFunction(() => location.hash === "#holders");
+  assert.deepEqual(pageErrors, []);
+});
+
 test("Add network button: passes the GET /evm values to wallet_addEthereumChain (this node's chainId / rpcUrls / explorer)", async () => {
   await open("");
   await page.click("#nbtn");
@@ -418,7 +432,7 @@ test("Permit (ERC-2612): the token's Permit tab signs EIP-712 with eth_signTyped
 test("responsive: from 180px screens to PC nothing overflows or gets clipped · mobile shows tables as cards with column names", async () => {
   const { address: token } = await get("/name/mytoken");
   const [last] = (await get(`/address/${ME}/txs?limit=1`)).items;   // the seed's latest tx: a program calling a program
-  const pages = [["#", null], [`#tx/${last.hash}`, null], [`#address/${BOB}`, null],
+  const pages = [["#", null], ["#holders", null], [`#tx/${last.hash}`, null], [`#address/${BOB}`, null],
     [`#address/${token}`, "#view button.tab:has-text('Interact')"], [`#address/${token}`, "#storage-panel [data-sub=storage]"],
     [`#address/${token}`, "#view button.tab[data-tab=holders]"], [`#address/${ME}`, "#view button.tab[data-tab=meta]"]];
   const original = page.viewportSize();
