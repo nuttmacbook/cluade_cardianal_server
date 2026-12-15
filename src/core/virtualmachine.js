@@ -624,10 +624,12 @@ export const REJECTED_KEY = { BLOCK: "blockrejected", TX: "rejtx", FROM: "rejfro
  *   → no history / not in blockundo · rebuildFrom deletes them and lets replay rebuild them
  */
 const INDEX_KINDS = new Set([KEY.TX, KEY.TXN, KEY.SIG_TX, KEY.TX_TO, KEY.EVENT, KEY.EVENT_INDEX, KEY.EVENT_SIG, KEY.HOLDING]);
-const REJECTED_HEADS = new Set(Object.values(REJECTED_KEY));
+/** native holders list kept by the node for the explorer (src/node/native-holders.js) · written outside blocks: not state, not hashed, not in snapshots */
+export const NATIVE_HOLDERS_HEAD = "nholders";
+const REJECTED_HEADS = new Set([...Object.values(REJECTED_KEY), NATIVE_HOLDERS_HEAD]);
 export const isIndexKey = (dbKey) => INDEX_KINDS.has(decodeDbKey(dbKey).kind) || REJECTED_HEADS.has(dbKey.split(KEY.SEPARATOR, 1)[0]);
 /** prefixes of indexes that start with a type (txn starts with an address, so it is deleted via the tx index) · blockrejected is deleted per block */
-const INDEX_PREFIXES = [KEY.TX, KEY.SIG_TX, KEY.TX_TO, KEY.EVENT, KEY.EVENT_INDEX, KEY.EVENT_SIG, KEY.HOLDING, REJECTED_KEY.TX, REJECTED_KEY.FROM]
+const INDEX_PREFIXES = [KEY.TX, KEY.SIG_TX, KEY.TX_TO, KEY.EVENT, KEY.EVENT_INDEX, KEY.EVENT_SIG, KEY.HOLDING, REJECTED_KEY.TX, REJECTED_KEY.FROM, NATIVE_HOLDERS_HEAD]
   .map((head) => `${head}${KEY.SEPARATOR}`);
 export const REJECTED_STAGES = ["sendtx", "block", "expired"];
 export const MAX_REJECTED_REASON = 500;

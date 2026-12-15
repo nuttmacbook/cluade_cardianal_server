@@ -4,6 +4,10 @@ async function holdersPage(draw = el) {
   chainParams ??= await api("/evm").catch(() => null);
   const symbol = esc(chainParams?.nativeCurrency?.symbol ?? "BWSC");
   const res = await paged("/native/holders", "nh", 25);
+  if (res.building) {   // first start on a chain: the node is still building the list in the background → look again in a few seconds
+    setTimeout(() => { if (location.hash === "#holders") render(true); }, 3000);
+    return draw(panel(`Native holders · ${symbol}`, `<div class="empty">Building the holder list… ${num(res.scanned)} addresses checked so far. This page refreshes by itself.</div>`));
+  }
   const supply = toBig(res.supply);
   const sh = document.getElementById("side-holders"); if (sh) sh.textContent = num(res.total);
   const short = (v) => { const [w, f = ""] = coin(v).split("."); return f && w.replace(/,/g, "") !== "0" ? `${w}.${f.slice(0, 2)}` : coin(v); };   // stat tiles: 2 decimals once ≥ 1

@@ -788,7 +788,7 @@ Code lives in `src/node/explorer-api.js` (`pageOf` `slicePage` `page*`) · test 
 | `GET /program/:a/abi` | `{ address, abi, evmAbi }` (not declared = null) |
 | `GET /program/:a/entries?name` | 2-level keys of group `name` (skips 3-level keys) |
 | `GET /token/:a/holders` | holders from the program's `balances:<address>` · skips zero balances · largest first · 404 if not a token |
-| `GET /native/holders` | native coin holders (balance = received − sended − consumed > 0, burn address left out) · largest first · `supply` / `top10` / `burned` · list kept in memory by `src/node/native-holders.js` (walks the DB once, then follows new blocks through blockundo · read only) |
+| `GET /native/holders` | native coin holders (balance = received − sended − consumed > 0, burn address left out) · largest first · `supply` / `top10` / `burned` · `building: true` while the first build runs · list kept in the DB by `src/node/native-holders.js` (`nholders:` index keys outside blocks: not state, not hashed, not in snapshots · sorted by balance so a page is one range read · built once in the background, then follows every block through blockundo · 1M holders: build ≈ 30 s, a page ≈ 1 ms) |
 
 **trace in receipts** (`/tx/:h/receipt` → `trace[]`): `{ depth, program, method, from, origin, input, value, result, gasUsed, status, error }`
 `input` / `value` / `result` / `gasUsed` were added on Oct 9 (kept in `tx.calls` during execution, not written to the DB and not part of the block hash)
