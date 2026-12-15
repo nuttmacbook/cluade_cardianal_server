@@ -128,7 +128,7 @@ export const replacedLog = new TxLog({
 });
 // rejected txs (signature passed) are recorded in the next block (block.recordRejected) — see src/node/mempool.js
 export const mempool = new Mempool(vm, { replacedLog, maxRejectedPerBlock: Number(process.env.REJECTED_PER_BLOCK ?? 1000) });
-const nativeHolders = createNativeHolders(vm);   // GET /native/holders (in memory · read only · follows new blocks)
+const nativeHolders = createNativeHolders(vm);   // GET /native/holders: sorted list kept in the DB outside blocks (not hashed) · built in the background once, then follows every block
 // every POST may run a program → limited per IP (/sendtx also has a per-address rate limit in the mempool)
 export const postLimiter = new RateLimiter({ limit: RATE_LIMIT, windowMs: 60_000 });
 // adapter for EVM wallets / tools (read-only, changes nothing on the chain) — see src/node/evm-rpc.js
@@ -139,6 +139,7 @@ const MAX_BODY_BYTES = Math.max(1024, Number(process.env.MAX_BODY_BYTES ?? 1024 
 export const evmRpc = createEvmRpc({ vm, mempool, decimals: Number(process.env.EVM_DECIMALS ?? 0),
   submit: (verified) => intake({ tx: verified.tx, signature: verified.request.signature }, verified) });   // native is already wei (18 decimals)
 if (genesis) vm.applyGenesis(genesis);
+nativeHolders.start();   // after genesis: the first build reads its balances
 
 // only rejected txs → hold them to ride along with a block that has real txs, or seal when the oldest has waited REJECTED_HOLD_MS (0 = seal immediately)
 export const REJECTED_HOLD_MS = Number(process.env.REJECTED_HOLD_MS ?? 60_000);
@@ -180,6 +181,7 @@ export function mineOnce(now = Date.now()) {
     }
     block.commit();
     snapshots?.onBlock(block.number);
+    nativeHolders.onBlock();
     const rejected = block.rejectedTransactions().length;
     console.log(`block ${block.number} sealed (${included.length} tx${rejected ? ` · rejected ${rejected}` : ""})`);
     minerState.failures = 0;
@@ -202,7 +204,7 @@ export let stopFollow = null;
 if (FOLLOW) {
   stopFollow = startSync(vm, { url: FOLLOW, producers: producersOf, intervalMs: Math.max(BLOCK_MS, 1000),
     snapshot: ["1", "true", "yes", "on"].includes(String(process.env.FOLLOW_SNAPSHOT ?? "").toLowerCase()),
-    onBlock: (number) => { followState.lastSyncAt = Date.now(); snapshots?.onBlock(number); },
+    onBlock: (number) => { followState.lastSyncAt = Date.now(); snapshots?.onBlock(number); nativeHolders.onBlock(); },
     onSnapshot: (loaded) => console.log(`started from snapshot block ${loaded.number ?? loaded}`),
     onError: (error) => { Object.assign(followState, { error: error.message, errorAt: Date.now() }); console.error("sync stopped:", error.message); } });
 }

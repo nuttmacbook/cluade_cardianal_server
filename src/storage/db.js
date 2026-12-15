@@ -139,11 +139,12 @@ export class DB extends BaseDB {
     return writes.length;
   }
 
-  listKeys(prefix = "", { start, limit, reverse = false } = {}) {
+  listKeys(prefix = "", { start, limit, offset, reverse = false } = {}) {
     const range = reverse
       ? { start: start ?? prefix + PREFIX_END, end: prefix, reverse: true }
       : { start: start ?? prefix, end: prefix + PREFIX_END };
     if (limit !== undefined) range.limit = limit;
+    if (offset) range.offset = offset;   // skip this many keys first (inside LMDB · no JS objects for the skipped ones)
 
     const keys = [];
     for (const { key } of this.server.getRange(range)) {
@@ -217,10 +218,11 @@ export class MemoryDB extends BaseDB {
     return writes.length;
   }
 
-  listKeys(prefix = "", { start, limit, reverse = false } = {}) {
+  listKeys(prefix = "", { start, limit, offset = 0, reverse = false } = {}) {
     let keys = [...this.data.keys()].filter((key) => key.startsWith(prefix)).sort();
     if (reverse) keys.reverse();
     if (start !== undefined) keys = keys.filter((key) => (reverse ? key <= start : key >= start));
+    if (offset) keys = keys.slice(offset);
     return limit === undefined ? keys : keys.slice(0, limit);
   }
 

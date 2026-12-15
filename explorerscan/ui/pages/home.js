@@ -10,13 +10,13 @@ async function home(draw = el) {
   chainParams ??= await api("/evm").catch(() => null);
   const [info, blocks, pending, programs, fees, holders] = await Promise.all([api("/genesis"), paged("/blocks/page", "blocks", 15), api("/pending"),
     api("/programs").catch(() => ({ approved: 0, pending: 0 })), feeHistory(GAS_HISTORY), api("/native/holders?limit=1").catch(() => null)]);
-  const sh = document.getElementById("side-holders"); if (sh && holders) sh.textContent = num(holders.total);
+  const sh = document.getElementById("side-holders"); if (sh && holders) sh.textContent = holders.building ? "…" : num(holders.total);
   draw(panel(`Overview ${liveTag}`, `<div class="stats">
       <div class="stat"><b>${num(info.latest ?? 0)}</b><span>Latest block</span></div>
       <div class="stat"><b>${num(pending.size)}</b><span>Pending txs</span></div>
       <a class="stat" data-programs="approved" onclick="openPrograms('approved')"><b>${num(programs.approved)}</b><span>Approved programs</span></a>
       <a class="stat" data-programs="pending" onclick="openPrograms('pending')"><b>${num(programs.pending)}</b><span>Awaiting approval</span></a>
-      <a class="stat" onclick="go('#holders')"><b>${holders ? num(holders.total) : "—"}</b><span>Native holders</span></a>
+      <a class="stat" onclick="go('#holders')"><b>${!holders ? "—" : holders.building ? "…" : num(holders.total)}</b><span>Native holders</span></a>
       <div class="stat"><b>${coin(info.burned)}</b><span>Burned coins</span></div>
       <div class="stat"><b>${info.chainId}</b><span>Chain ID</span></div></div>`)
     + gasStation(info, fees, pending, blocks.items)

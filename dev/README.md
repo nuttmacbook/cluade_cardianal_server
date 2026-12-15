@@ -10,6 +10,7 @@ server.js and the real chain don't import any file in this folder · if you dele
 | simulate-users.js | Simulates 200 user wallets | `simulate` |
 | load-test.js | Measures whether blocks close in time | `load:test` |
 | bench-gas.js · bench-vm.js | Measures real time per gas unit (used when setting the gas table) | `bench:gas` |
+| bench-native-holders.js | Native holders list on a real LMDB with N holders (default 1,000,000): build time, event-loop pause, page and per-block time | `node dev/bench-native-holders.js [N]` |
 | fuzz-sandbox.js | Generates random program code to test the sandbox | `fuzz` |
 | evm-proxy.mjs | Intercepts the JSON-RPC requests Blockscout sends | – |
 
